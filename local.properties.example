@@ -1,0 +1,3 @@
+# Copy this file to local.properties (Android Studio usually creates local.properties with sdk.dir for you;
+# just add the line below to it). local.properties is git-ignored, so your key never ends up in source control.
+MAPS_API_KEY=PASTE_YOUR_GOOGLE_MAPS_ANDROID_KEY_HERE

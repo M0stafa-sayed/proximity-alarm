@@ -1,0 +1,54 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: android
+
+meta:
+  bitrise.io:
+    stack: ubuntu-noble-24.04-bitrise-2025-android
+
+app:
+  envs:
+  - PROJECT_LOCATION: .
+  - MODULE: app
+  - VARIANT: debug
+
+trigger_map:
+- push_branch: main
+  workflow: build_and_test
+
+workflows:
+  build_and_test:
+    summary: Runs the unit tests and builds an installable debug APK.
+    steps:
+    - git-clone@8: {}
+    - set-java-version@1:
+        inputs:
+        - set_java_version: "17"
+    - script@1:
+        title: Prepare the Gradle wrapper
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -ex
+            # The wrapper script and jar come from Gradle's own repository at the version pinned in
+            # gradle/wrapper/gradle-wrapper.properties, so no binary files live in this repo.
+            GRADLE_TAG=v8.9.0
+            BASE=https://raw.githubusercontent.com/gradle/gradle/$GRADLE_TAG
+            [ -f gradlew ] || curl -fsSL -o gradlew "$BASE/gradlew"
+            [ -f gradle/wrapper/gradle-wrapper.jar ] || curl -fsSL -o gradle/wrapper/gradle-wrapper.jar "$BASE/gradle/wrapper/gradle-wrapper.jar"
+            echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+            chmod +x gradlew
+    - restore-gradle-cache@2: {}
+    - android-unit-test@1:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: $VARIANT
+    - android-build@1:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: $VARIANT
+        - build_type: apk
+    - save-gradle-cache@1: {}
+    - deploy-to-bitrise-io@2: {}

@@ -1,0 +1,6 @@
+<resources>
+    <!-- Only the window background matters here; all real styling is in Compose (ui/theme). -->
+    <style name="Theme.ProximityAlarm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/platform_white</item>
+    </style>
+</resources>
