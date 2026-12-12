@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,25 +37,21 @@ import app.proximityalarm.container
 import app.proximityalarm.data.LocationAlarm
 import app.proximityalarm.domain.AlarmStatus
 import app.proximityalarm.domain.DistanceFormat
+import app.proximityalarm.domain.LatLng
 import app.proximityalarm.domain.ProximityEvaluator
 import app.proximityalarm.tracking.GpsStatus
 import app.proximityalarm.tracking.LocationAlarmService
 import app.proximityalarm.tracking.TrackingSnapshot
 import app.proximityalarm.tracking.TrackingState
 import app.proximityalarm.ui.components.StatusPill
+import app.proximityalarm.ui.map.AlarmMap
+import app.proximityalarm.ui.map.CameraTarget
+import app.proximityalarm.ui.map.moveTo
+import app.proximityalarm.ui.map.rememberMapView
 import app.proximityalarm.ui.rememberPermissionGate
 import app.proximityalarm.ui.theme.DistanceReadout
 import app.proximityalarm.ui.theme.Spacing
 import app.proximityalarm.util.Permissions
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.Circle
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -140,19 +137,20 @@ fun ActiveAlarmScreen(alarmId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
 
 @Composable
 private fun DestinationMap(alarm: LocationAlarm, hasLocation: Boolean, modifier: Modifier) {
+    val mapView = rememberMapView()
     val destination = LatLng(alarm.latitude, alarm.longitude)
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(destination, 13f) }
-    val marker = rememberMarkerState(position = destination)
-    val color = MaterialTheme.colorScheme.primary
-    GoogleMap(
-        modifier = modifier.fillMaxWidth(),
-        cameraPositionState = camera,
-        properties = MapProperties(isMyLocationEnabled = hasLocation),
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
-    ) {
-        Marker(state = marker, title = alarm.name)
-        Circle(center = destination, radius = alarm.radiusMeters, strokeColor = color, strokeWidth = 5f, fillColor = color.copy(alpha = 0.14f))
+    val paddingPx = with(LocalDensity.current) { 48.dp.roundToPx() }
+    LaunchedEffect(alarm.id, alarm.radiusMeters) {
+        mapView.moveTo(CameraTarget(destination, alarm.radiusMeters, animate = false), paddingPx)
     }
+    AlarmMap(
+        mapView = mapView,
+        pin = destination,
+        radiusM = alarm.radiusMeters,
+        pinTitle = alarm.name,
+        showMyLocation = hasLocation,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** The one big number on screen: how far until the alarm rings. */

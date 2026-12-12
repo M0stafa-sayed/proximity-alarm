@@ -6,12 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.proximityalarm.container
 import app.proximityalarm.data.LocationAlarm
+import app.proximityalarm.domain.LatLng
+import app.proximityalarm.ui.map.CameraTarget
 import app.proximityalarm.util.GeocoderHelper
 import app.proximityalarm.util.Permissions
 import app.proximityalarm.util.Place
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -37,9 +38,6 @@ data class EditUiState(
     val message: String? = null,
     val saved: Boolean = false,
 )
-
-/** Where the map should move. With a radius, the whole circle is framed. */
-data class CameraTarget(val position: LatLng, val radiusM: Double?, val animate: Boolean = true)
 
 class EditAlarmViewModel(app: Application, private val alarmId: Long) : AndroidViewModel(app) {
     private val appContext: Application = app

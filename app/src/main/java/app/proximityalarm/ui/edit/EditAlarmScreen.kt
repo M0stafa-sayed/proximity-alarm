@@ -61,27 +61,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.proximityalarm.container
 import app.proximityalarm.domain.DistanceFormat
-import app.proximityalarm.domain.GeoMath
+import app.proximityalarm.ui.map.AlarmMap
+import app.proximityalarm.ui.map.moveTo
+import app.proximityalarm.ui.map.rememberMapView
 import app.proximityalarm.ui.rememberPermissionGate
 import app.proximityalarm.ui.theme.Spacing
 import app.proximityalarm.util.Permissions
 import app.proximityalarm.util.Place
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.Circle
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.cos
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,9 +83,7 @@ fun EditAlarmScreen(alarmId: Long, onDone: () -> Unit) {
     val gate = rememberPermissionGate { message -> scope.launch { snackbar.showSnackbar(message) } }
     val framePaddingPx = with(LocalDensity.current) { 56.dp.roundToPx() }
 
-    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(20.0, 0.0), 2f) }
-    val markerState = rememberMarkerState()
-    var mapLoaded by remember { mutableStateOf(false) }
+    val mapView = rememberMapView()
     var showCustomRadius by remember { mutableStateOf(false) }
     var hasLocation by remember { mutableStateOf(Permissions.hasFineLocation(context)) }
     LifecycleResumeEffect(Unit) {
@@ -105,8 +91,7 @@ fun EditAlarmScreen(alarmId: Long, onDone: () -> Unit) {
         onPauseOrDispose { }
     }
 
-    LaunchedEffect(mapLoaded) { if (mapLoaded) vm.camera.collect { moveCamera(camera, it, framePaddingPx) } }
-    LaunchedEffect(ui.pin) { ui.pin?.let { markerState.position = it } }
+    LaunchedEffect(Unit) { vm.camera.collect { mapView.moveTo(it, framePaddingPx) } }
     LaunchedEffect(ui.saved) { if (ui.saved) onDone() }
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -137,26 +122,15 @@ fun EditAlarmScreen(alarmId: Long, onDone: () -> Unit) {
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val pin = ui.pin
-                val radiusColor = MaterialTheme.colorScheme.primary
-                GoogleMap(
+                AlarmMap(
+                    mapView = mapView,
+                    pin = pin,
+                    radiusM = ui.radiusM,
+                    pinTitle = ui.name.ifBlank { "Destination" },
+                    showMyLocation = hasLocation,
                     modifier = Modifier.matchParentSize(),
-                    cameraPositionState = camera,
-                    properties = MapProperties(isMyLocationEnabled = hasLocation),
-                    uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false, mapToolbarEnabled = false),
-                    onMapClick = vm::onMapTap,
-                    onMapLoaded = { mapLoaded = true },
-                ) {
-                    if (pin != null) {
-                        Marker(state = markerState, title = ui.name.ifBlank { "Destination" })
-                        Circle(
-                            center = pin,
-                            radius = ui.radiusM,
-                            strokeColor = radiusColor,
-                            strokeWidth = 5f,
-                            fillColor = radiusColor.copy(alpha = 0.14f),
-                        )
-                    }
-                }
+                    onTap = vm::onMapTap,
+                )
                 if (pin == null && !ui.loading) {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
@@ -347,26 +321,4 @@ private fun CustomRadiusDialog(imperial: Boolean, onDismiss: () -> Unit, onConfi
         confirmButton = { TextButton(onClick = { meters?.let(onConfirm) }, enabled = valid) { Text("Set distance") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
-}
-
-private suspend fun moveCamera(state: CameraPositionState, target: CameraTarget, paddingPx: Int) {
-    val update = if (target.radiusM != null) {
-        CameraUpdateFactory.newLatLngBounds(circleBounds(target.position, target.radiusM), paddingPx)
-    } else {
-        CameraUpdateFactory.newLatLngZoom(target.position, 14f)
-    }
-    try {
-        if (target.animate) state.animate(update, 600) else state.move(update)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        // newLatLngBounds fails if the map has no size yet; fall back to a plain zoom.
-        state.move(CameraUpdateFactory.newLatLngZoom(target.position, 14f))
-    }
-}
-
-private fun circleBounds(center: LatLng, radiusM: Double): LatLngBounds {
-    val dLat = Math.toDegrees(radiusM / GeoMath.EARTH_RADIUS_M)
-    val dLon = Math.toDegrees(radiusM / (GeoMath.EARTH_RADIUS_M * cos(Math.toRadians(center.latitude))))
-    return LatLngBounds(LatLng(center.latitude - dLat, center.longitude - dLon), LatLng(center.latitude + dLat, center.longitude + dLon))
 }
