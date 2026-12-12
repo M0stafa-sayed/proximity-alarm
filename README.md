@@ -3,24 +3,15 @@
 Rings a loud alarm when you get within a chosen distance of a saved place, even with the phone locked in
 your pocket. No account, no server: alarms are stored on the phone.
 
-Version 0.1.0, built in Phase 3. The alarm logic is unit-tested (14 tests, passing). The Android app as a
-whole is being verified by cloud builds and device tests; Phase 4 below is how we verify it.
+Version 0.1.0. The app builds in the cloud (Bitrise) and its 14 unit tests pass; real-phone testing
+(Phase 4 below) is under way.
 
 ## 1. Setup (once)
 
 1. Install Android Studio (Ladybug 2024.2 or newer). Open this folder with File > Open.
-2. Get a Google Maps key (the Maps SDK for Android has no per-map-load charge, but Google requires a
-   billing account on the project):
-   - console.cloud.google.com > create a project > enable "Maps SDK for Android".
-   - APIs & Services > Credentials > Create credentials > API key.
-   - Restrict the key: Android apps, package `app.proximityalarm`, SHA-1
-     `D5:33:13:94:62:54:9F:37:E3:5F:B2:8C:EF:4F:18:9A:50:C4:D2:F5`. That is the project's shared test key
-     (`app/debug.keystore.b64`, unpacked automatically on the first build), used by both Android Studio and
-     the cloud builds.
-3. Local builds: add `MAPS_API_KEY=your_key` to `local.properties` (see `local.properties.example`).
-   Cloud builds: add a Bitrise secret named `MAPS_API_KEY` (Workflow Editor > Secrets).
-   Without a key the app still builds and runs, but the map is blank; search and "use my location" still
-   place a pin.
+2. Nothing else to set up: the map is OpenStreetMap through osmdroid, so no API key, no billing account and no
+   Google Cloud project are needed. Map tiles and address search need an internet connection; tracking and
+   alarms do not.
 
 ## 2. Build and install
 
@@ -36,8 +27,9 @@ whole is being verified by cloud builds and device tests; Phase 4 below is how w
 `bitrise.yml` (validated against Bitrise) runs on every push to `main`: Java 17, unit tests, debug APK,
 and uploads the APK to the build's Artifacts page, where a public install page can be switched on to
 install it straight from the phone. The copy in this repo is for reference; the live copy is stored on
-bitrise.io. Test builds are signed with the shared test key, so each new build installs over the last one
-and your saved alarms are kept.
+bitrise.io. Test builds are signed with the shared test key (`app/debug.keystore.b64`, unpacked
+automatically on the first build), so each new build installs over the last one and your saved alarms
+are kept.
 
 ## 3. How it works
 
@@ -66,18 +58,19 @@ Key decisions:
 - Hysteresis: an alarm turned on while already inside its zone arms only after you leave it.
 - No duplicate alarms: a rung alarm stays "Arrived" until you tap "Use again".
 - The service, not the screen, plays the sound, so the alarm rings even if the lock-screen UI is blocked.
+- OpenStreetMap (osmdroid) instead of Google Maps: nothing to sign up for, no card, no key to protect.
 
 ## 4. Project layout
 
 ```
 app/src/main/java/app/proximityalarm/
   ProximityAlarmApp.kt, MainActivity.kt
-  domain/     AlarmStatus, GeoMath (Haversine), ProximityEvaluator, UpdatePolicy, DistanceFormat  (pure Kotlin)
+  domain/     AlarmStatus, GeoMath (Haversine), ProximityEvaluator, UpdatePolicy, DistanceFormat, LatLng  (pure Kotlin)
   data/       LocationAlarm (Room entity), AlarmDao, AppDatabase, SettingsStore, AlarmController
   tracking/   LocationAlarmService, TrackingState, BootReceiver
   alarm/      AlarmRinger, Notifications, AlarmRingingActivity
   util/       Permissions, GeocoderHelper
-  ui/         theme/, components/, home/, edit/, active/, settings/, AppNavHost, PermissionGate
+  ui/         theme/, components/, map/, home/, edit/, active/, settings/, AppNavHost, PermissionGate
 app/src/test/ ProximityEvaluatorTest (14 tests)
 ```
 
@@ -111,8 +104,11 @@ the lock-screen alarm without travelling.
 
 ## 7. Before Google Play (Phase 5)
 
+- Map tiles: the free OpenStreetMap tile server is fine for testing and personal use, but its policy asks
+  larger apps to use their own or a commercial tile provider. Choose one before a public release.
 - Raise compileSdk/targetSdk to the level Play currently requires and update AGP/Kotlin.
 - Release signing key and an AAB (Build > Generate Signed App Bundle).
 - Play Console declarations: background location (with a short video), foreground service type
   "location" (with video), full-screen intent use (alarm), and Data safety.
-- A privacy policy URL (address search and map tiles go to Google; tracking stays on the phone).
+- A privacy policy URL (address search goes to Google's geocoder and map tiles to OpenStreetMap; tracking
+  stays on the phone).
