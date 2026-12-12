@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -19,7 +20,7 @@ val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY") ?: System.getenv
 val debugKeystore: File = file("debug.keystore").also { keystore ->
     val encoded = file("debug.keystore.b64")
     if (!keystore.exists() && encoded.exists()) {
-        keystore.writeBytes(java.util.Base64.getMimeDecoder().decode(encoded.readText()))
+        keystore.writeBytes(Base64.getMimeDecoder().decode(encoded.readText()))
     }
 }
 
