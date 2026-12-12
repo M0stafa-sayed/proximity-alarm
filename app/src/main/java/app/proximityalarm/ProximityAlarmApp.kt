@@ -6,6 +6,8 @@ import app.proximityalarm.alarm.Notifications
 import app.proximityalarm.data.AlarmController
 import app.proximityalarm.data.AppDatabase
 import app.proximityalarm.data.SettingsStore
+import org.osmdroid.config.Configuration
+import java.io.File
 
 class ProximityAlarmApp : Application() {
     lateinit var container: AppContainer
@@ -15,6 +17,18 @@ class ProximityAlarmApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         Notifications.createChannels(this)
+        configureMapTiles()
+    }
+
+    /** OpenStreetMap tiles: identify the app to the tile server and keep the cache private (no storage permission). */
+    private fun configureMapTiles() {
+        Configuration.getInstance().apply {
+            userAgentValue = "ProximityAlarm/0.1 (https://github.com/M0stafa-sayed/proximity-alarm)"
+            osmdroidBasePath = File(cacheDir, "osmdroid")
+            osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
+            tileFileSystemCacheMaxBytes = 100L * 1024 * 1024
+            tileFileSystemCacheTrimBytes = 80L * 1024 * 1024
+        }
     }
 }
 

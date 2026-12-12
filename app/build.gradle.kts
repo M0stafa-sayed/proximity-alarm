@@ -1,5 +1,4 @@
 import java.util.Base64
-import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,14 +6,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
-
-// The Google Maps key comes from local.properties (your PC) or the MAPS_API_KEY environment variable
-// (a Bitrise secret), so it never lands in source control.
-val localProps = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-val mapsApiKey: String = localProps.getProperty("MAPS_API_KEY") ?: System.getenv("MAPS_API_KEY") ?: ""
 
 // The shared test signing key is stored as text (debug.keystore.b64) and unpacked on the first build.
 val debugKeystore: File = file("debug.keystore").also { keystore ->
@@ -34,12 +25,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     // A fixed debug key committed with the project. Cloud machines are fresh every build, so without this each
-    // APK would get a new random signature: updates would refuse to install over the previous version, and the
-    // Maps key restriction (package + SHA-1) would break. This key is for test builds only, never for Play.
+    // APK would get a new random signature and updates would refuse to install over the previous version.
+    // This key is for test builds only, never for Play.
     signingConfigs {
         getByName("debug") {
             storeFile = debugKeystore
@@ -93,9 +83,9 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
-    // Location + map
+    // Location + map (OpenStreetMap through osmdroid: no API key, no billing account)
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    implementation("com.google.maps.android:maps-compose:6.1.0")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
