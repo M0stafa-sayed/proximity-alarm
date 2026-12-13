@@ -1,5 +1,7 @@
 package app.proximityalarm.ui.map
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -7,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -100,41 +103,45 @@ fun AlarmMap(
     }
     val locationOverlay = remember(mapView) { MyLocationNewOverlay(GpsMyLocationProvider(context), mapView) }
 
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier,
-        update = { map ->
-            if (showMyLocation && !locationOverlay.isMyLocationEnabled) locationOverlay.enableMyLocation()
-            if (!showMyLocation && locationOverlay.isMyLocationEnabled) locationOverlay.disableMyLocation()
+    // Tiles are drawn in whole blocks that can spill past the view; without clipping they would paint over
+    // neighbouring Compose content such as the search box.
+    Box(modifier.clipToBounds()) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { map ->
+                if (showMyLocation && !locationOverlay.isMyLocationEnabled) locationOverlay.enableMyLocation()
+                if (!showMyLocation && locationOverlay.isMyLocationEnabled) locationOverlay.disableMyLocation()
 
-            map.overlays.clear()
-            map.overlays.add(tapOverlay)
-            map.overlays.add(CopyrightOverlay(context)) // "© OpenStreetMap contributors" is required by the tile licence
-            if (pin != null) {
-                val center = GeoPoint(pin.latitude, pin.longitude)
-                map.overlays.add(
-                    Polygon(map).apply {
-                        points = Polygon.pointsAsCircle(center, radiusM)
-                        fillPaint.color = (zoneColor and 0x00FFFFFF) or (0x24 shl 24)
-                        outlinePaint.color = zoneColor
-                        outlinePaint.strokeWidth = 5f
-                        infoWindow = null
-                    },
-                )
-                map.overlays.add(
-                    Marker(map).apply {
-                        position = center
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        title = pinTitle
-                        infoWindow = null
-                        setOnMarkerClickListener { _, _ -> true }
-                    },
-                )
-            }
-            if (showMyLocation) map.overlays.add(locationOverlay)
-            map.invalidate()
-        },
-    )
+                map.overlays.clear()
+                map.overlays.add(tapOverlay)
+                map.overlays.add(CopyrightOverlay(context)) // "© OpenStreetMap contributors" is required by the tile licence
+                if (pin != null) {
+                    val center = GeoPoint(pin.latitude, pin.longitude)
+                    map.overlays.add(
+                        Polygon(map).apply {
+                            points = Polygon.pointsAsCircle(center, radiusM)
+                            fillPaint.color = (zoneColor and 0x00FFFFFF) or (0x24 shl 24)
+                            outlinePaint.color = zoneColor
+                            outlinePaint.strokeWidth = 5f
+                            infoWindow = null
+                        },
+                    )
+                    map.overlays.add(
+                        Marker(map).apply {
+                            position = center
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                            title = pinTitle
+                            infoWindow = null
+                            setOnMarkerClickListener { _, _ -> true }
+                        },
+                    )
+                }
+                if (showMyLocation) map.overlays.add(locationOverlay)
+                map.invalidate()
+            },
+        )
+    }
 }
 
 /** Moves the camera. Before the first layout, osmdroid waits and applies the move once the map has a size. */
