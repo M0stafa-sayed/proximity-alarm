@@ -21,7 +21,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (context.container.alarmDao.countMonitored() > 0) {
+                if (!context.container.gate.isBlocked && context.container.alarmDao.countMonitored() > 0) {
                     val started = Permissions.hasBackgroundLocation(context) && LocationAlarmService.sync(context)
                     if (!started) Notifications.showResumePrompt(context)
                 }

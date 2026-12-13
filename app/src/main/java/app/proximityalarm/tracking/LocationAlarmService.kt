@@ -72,6 +72,7 @@ class LocationAlarmService : LifecycleService() {
     private var testPending = false
     private var timerWakeLock: PowerManager.WakeLock? = null
     private var lastNotificationKey: String? = null
+    private var lastGateCheckMs = 0L
 
     private val dao get() = container.alarmDao
     private val settings get() = container.settings.current
@@ -101,6 +102,12 @@ class LocationAlarmService : LifecycleService() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (container.gate.isBlocked) {
+            // The developer has switched this version off: leave straight away.
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_DISMISS -> dismiss()
             ACTION_SNOOZE -> snooze()
@@ -110,6 +117,7 @@ class LocationAlarmService : LifecycleService() {
         }
         if (!observing) {
             observing = true
+            checkGate()
             observeAlarms()
             watchHealth()
         }
@@ -275,8 +283,15 @@ class LocationAlarmService : LifecycleService() {
         }
     }
 
+    /** Asks the off-switch file whether this version may keep running; if not, every alarm is switched off. */
+    private fun checkGate() {
+        lastGateCheckMs = SystemClock.elapsedRealtime()
+        lifecycleScope.launch { container.gate.refresh() }
+    }
+
     private fun refreshHealth() {
         val now = SystemClock.elapsedRealtime()
+        if (now - lastGateCheckMs > GATE_CHECK_INTERVAL_MS) checkGate()
         val silenceLimit = maxOf(45_000L, 3 * (plan?.intervalMs ?: 0L))
         val sinceLastFix = now - (if (lastFixElapsedMs == 0L) startedElapsedMs else lastFixElapsedMs)
         val current = TrackingState.snapshot.value.gps
@@ -419,6 +434,7 @@ class LocationAlarmService : LifecycleService() {
         private const val TAG = "LocationAlarmService"
         private const val WEAK_ACCURACY_M = 50f
         private const val TEST_DELAY_MS = 5_000L
+        private const val GATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
         const val TEST_ALARM_ID = -1L
 
         const val ACTION_SYNC = "app.proximityalarm.action.SYNC"

@@ -5,6 +5,7 @@ import android.content.Context
 import app.proximityalarm.alarm.Notifications
 import app.proximityalarm.data.AlarmController
 import app.proximityalarm.data.AppDatabase
+import app.proximityalarm.data.AppGate
 import app.proximityalarm.data.SettingsStore
 import org.osmdroid.config.Configuration
 import java.io.File
@@ -38,6 +39,7 @@ class AppContainer(context: Context) {
     val alarmDao = database.alarmDao()
     val settings = SettingsStore(context)
     val controller = AlarmController(context, alarmDao)
+    val gate = AppGate(context, alarmDao)
 }
 
 val Context.container: AppContainer
