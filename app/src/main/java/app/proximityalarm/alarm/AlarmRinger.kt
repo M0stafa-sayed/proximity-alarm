@@ -12,6 +12,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import app.proximityalarm.container
+import app.proximityalarm.tracking.LocationAlarmService
 
 /**
  * Loops the alarm sound on the ALARM audio stream (follows the phone's alarm volume and is allowed through
@@ -20,6 +22,11 @@ import android.util.Log
  */
 class AlarmRinger(private val context: Context) {
     private var player: MediaPlayer? = null
+
+    /** Lets the volume buttons dismiss the alarm even when the alarm screen is not showing (best effort). */
+    private val volumeKeys = VolumeKeyCatcher(context) {
+        LocationAlarmService.send(context, LocationAlarmService.ACTION_DISMISS)
+    }
 
     private val vibrator: Vibrator =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -40,6 +47,7 @@ class AlarmRinger(private val context: Context) {
         // Falls back through the list if a chosen sound was deleted or cannot be read.
         player = candidates.firstNotNullOfOrNull(::createPlayer)?.also { it.start() }
         if (vibrate) startVibration()
+        volumeKeys.start(context.container.settings.current.volumeDismiss)
     }
 
     fun stop() {
@@ -49,6 +57,7 @@ class AlarmRinger(private val context: Context) {
         }
         player = null
         vibrator.cancel()
+        volumeKeys.stop()
     }
 
     private fun createPlayer(uri: Uri): MediaPlayer? {
