@@ -1,0 +1,19 @@
+Copyright (c) 2026 M0stafa-sayed. All rights reserved.
+
+This source code, and the Proximity Alarm app built from it, are proprietary. The code is visible on GitHub
+for reference only.
+
+No permission is granted to copy, modify, distribute, sublicense, sell, or reuse this code or any part of it
+in other projects or products, or to distribute builds of the app (modified or not), without the prior
+written permission of the copyright holder. To ask for permission, contact the owner through
+https://github.com/M0stafa-sayed.
+
+Third-party libraries used by this project (including AndroidX, Kotlin, Google Play services and osmdroid)
+are licensed separately by their authors, under their own terms. Map data is (c) OpenStreetMap contributors,
+available under the Open Database Licence.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+An alarm app can fail to ring (for example when a phone's battery manager stops it or GPS is unavailable);
+do not rely on it for anything where a missed alarm could cause harm.
