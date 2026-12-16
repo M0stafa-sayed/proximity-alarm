@@ -6,12 +6,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
-import app.proximityalarm.data.VolumeDismiss
-
-/** How long a volume button has to be held to dismiss the alarm in HOLD mode. */
-const val VOLUME_HOLD_MS = 1_000L
 
 /**
  * Catches the hardware volume buttons while an alarm rings and the alarm screen is not in front (phone locked and
@@ -24,22 +19,17 @@ const val VOLUME_HOLD_MS = 1_000L
  */
 class VolumeKeyCatcher(private val context: Context, private val onDismiss: () -> Unit) {
     private var session: MediaSession? = null
-    private var mode = VolumeDismiss.OFF
-    private var holdStartMs = 0L
-    private var lastKeyMs = 0L
     private val main = Handler(Looper.getMainLooper())
 
-    fun start(mode: VolumeDismiss) {
+    fun start() {
         stop()
-        if (mode == VolumeDismiss.OFF) return
-        this.mode = mode
         try {
             val s = MediaSession(context, "ProximityAlarmVolumeKeys")
             s.setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0L, 1f).build())
             s.setPlaybackToRemote(
                 object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
                     override fun onAdjustVolume(direction: Int) {
-                        main.post { onKey() }
+                        main.post { onDismiss() }
                     }
                 },
             )
@@ -58,25 +48,5 @@ class VolumeKeyCatcher(private val context: Context, private val onDismiss: () -
             }
         }
         session = null
-        holdStartMs = 0L
-        lastKeyMs = 0L
-    }
-
-    private fun onKey() {
-        when (mode) {
-            VolumeDismiss.PRESS -> onDismiss()
-            VolumeDismiss.HOLD -> {
-                // A held button repeats about every 50 ms after a 500 ms pause; a gap longer than that is a new press.
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastKeyMs > HOLD_GAP_MS) holdStartMs = now
-                lastKeyMs = now
-                if (now - holdStartMs >= VOLUME_HOLD_MS) onDismiss()
-            }
-            VolumeDismiss.OFF -> Unit
-        }
-    }
-
-    private companion object {
-        const val HOLD_GAP_MS = 800L
     }
 }

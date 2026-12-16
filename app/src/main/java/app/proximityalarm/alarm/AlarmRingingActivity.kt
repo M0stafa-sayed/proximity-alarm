@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -56,6 +57,7 @@ import app.proximityalarm.ui.theme.ProximityAlarmTheme
  * the service owns the sound, so closing this screen never silences an alarm by accident.
  */
 class AlarmRingingActivity : ComponentActivity() {
+    private var dismissedByKey = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +77,7 @@ class AlarmRingingActivity : ComponentActivity() {
                     name = name,
                     distance = tracking.distancesM[alarmId]?.let { DistanceFormat.format(it, settings.imperialUnits) },
                     snoozeMinutes = settings.snoozeMinutes,
+                    hint = if (settings.volumeDismiss) "Press a volume button to dismiss" else null,
                     onDismiss = {
                         LocationAlarmService.send(this, LocationAlarmService.ACTION_DISMISS)
                         finish()
@@ -92,6 +95,29 @@ class AlarmRingingActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         recreate()
+    }
+
+    /** Either volume button dismisses the alarm (unless switched off in Settings). The press is consumed. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (isVolumeKey(keyCode) && container.settings.current.volumeDismiss) {
+            dismissFromVolumeKey()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (isVolumeKey(keyCode) && container.settings.current.volumeDismiss) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun isVolumeKey(keyCode: Int) = keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+
+    private fun dismissFromVolumeKey() {
+        if (dismissedByKey) return
+        dismissedByKey = true
+        LocationAlarmService.send(this, LocationAlarmService.ACTION_DISMISS)
+        finish()
     }
 
     private fun showOverLockScreen() {
@@ -122,6 +148,7 @@ private fun RingingScreen(
     name: String,
     distance: String?,
     snoozeMinutes: Int,
+    hint: String?,
     onDismiss: () -> Unit,
     onSnooze: () -> Unit,
 ) {
@@ -169,6 +196,15 @@ private fun RingingScreen(
             }
         }
         Column(Modifier.fillMaxWidth()) {
+            if (hint != null) {
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AlarmPalette.onBackgroundMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                )
+            }
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().height(72.dp),

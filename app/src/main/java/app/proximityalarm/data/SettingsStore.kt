@@ -5,9 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What the volume buttons do while an alarm is ringing. HOLD guards against accidental presses in a pocket. */
-enum class VolumeDismiss { OFF, HOLD, PRESS }
-
 data class AppSettings(
     /** null = the phone's default alarm sound. */
     val alarmSoundUri: String? = null,
@@ -16,7 +13,8 @@ data class AppSettings(
     /** Use GPS even when far away. Off = cell/Wi-Fi positioning until close (GPS is always used near the zone). */
     val highAccuracy: Boolean = true,
     val snoozeMinutes: Int = 5,
-    val volumeDismiss: VolumeDismiss = VolumeDismiss.HOLD,
+    /** Pressing a volume button while an alarm rings dismisses it. */
+    val volumeDismiss: Boolean = true,
 )
 
 /** Settings in SharedPreferences: tiny, synchronous to read, and readable from the service at alarm time. */
@@ -34,7 +32,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_IMPERIAL, next.imperialUnits)
             .putBoolean(KEY_HIGH_ACCURACY, next.highAccuracy)
             .putInt(KEY_SNOOZE, next.snoozeMinutes)
-            .putString(KEY_VOLUME_DISMISS, next.volumeDismiss.name)
+            .putBoolean(KEY_VOLUME_DISMISS, next.volumeDismiss)
             .apply()
         _state.value = next
     }
@@ -45,9 +43,7 @@ class SettingsStore(context: Context) {
         imperialUnits = prefs.getBoolean(KEY_IMPERIAL, false),
         highAccuracy = prefs.getBoolean(KEY_HIGH_ACCURACY, true),
         snoozeMinutes = prefs.getInt(KEY_SNOOZE, 5),
-        volumeDismiss = prefs.getString(KEY_VOLUME_DISMISS, null)
-            ?.let { name -> runCatching { VolumeDismiss.valueOf(name) }.getOrNull() }
-            ?: VolumeDismiss.HOLD,
+        volumeDismiss = prefs.getBoolean(KEY_VOLUME_DISMISS, true),
     )
 
     private companion object {
@@ -56,6 +52,6 @@ class SettingsStore(context: Context) {
         const val KEY_IMPERIAL = "imperial"
         const val KEY_HIGH_ACCURACY = "high_accuracy"
         const val KEY_SNOOZE = "snooze_minutes"
-        const val KEY_VOLUME_DISMISS = "volume_dismiss"
+        const val KEY_VOLUME_DISMISS = "volume_dismiss_enabled"
     }
 }

@@ -47,7 +47,7 @@ class AlarmRinger(private val context: Context) {
         // Falls back through the list if a chosen sound was deleted or cannot be read.
         player = candidates.firstNotNullOfOrNull(::createPlayer)?.also { it.start() }
         if (vibrate) startVibration()
-        volumeKeys.start(context.container.settings.current.volumeDismiss)
+        if (context.container.settings.current.volumeDismiss) volumeKeys.start()
     }
 
     fun stop() {

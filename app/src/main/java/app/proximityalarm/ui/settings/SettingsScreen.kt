@@ -92,6 +92,12 @@ fun SettingsScreen(onBack: () -> Unit) {
             SectionTitle("Alarm")
             SettingRow("Alarm sound", soundName, onClick = { soundPicker.launch(soundPickerIntent(s.alarmSoundUri)) })
             SwitchRow("Vibrate", checked = s.vibrate, onChange = { v -> store.update { it.copy(vibrate = v) } })
+            SwitchRow(
+                "Volume buttons dismiss the alarm",
+                "Press either volume button while the alarm rings to switch it off, without looking at the screen.",
+                checked = s.volumeDismiss,
+                onChange = { v -> store.update { it.copy(volumeDismiss = v) } },
+            )
             SettingRow("Snooze length", "How long Snooze waits before ringing again")
             ChoiceChips(listOf(2, 5, 10), selected = s.snoozeMinutes, label = { "$it min" }) { m -> store.update { it.copy(snoozeMinutes = m) } }
             SettingRow(
